@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Chores Made Easy</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    :root{--accent:#0d6efd;--muted:#6c757d}
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;background:#f8fafc}
+    .card-anim{transition:transform .18s ease,box-shadow .18s ease}
+    .card-anim:hover{transform:translateY(-6px);box-shadow:0 12px 30px rgba(13,110,253,.06)}
+    .fade-in{animation:fadeIn .45s ease both}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+    .chip{display:inline-block;padding:.25rem .6rem;border-radius:999px;background:#eef2ff;color:var(--accent);font-weight:600}
+    .priority-low{background:#e6f4ea;color:#0f5132;padding:.25rem .6rem;border-radius:6px}
+    .priority-medium{background:#fff4e5;color:#7a4a00;padding:.25rem .6rem;border-radius:6px}
+    .priority-high{background:#fdecea;color:#6a1b1b;padding:.25rem .6rem;border-radius:6px}
+    .streak{font-weight:700;color:var(--accent)}
+    .drag-hint{opacity:.6;font-size:.9rem}
+    .sidebar{max-height:78vh;overflow:auto}
+    .task-complete{text-decoration:line-through;opacity:.6}
+    .small-muted{font-size:.85rem;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <nav class="navbar navbar-expand-lg navbar-white bg-white shadow-sm mb-4">
+    <div class="container-fluid">
+      <a class="navbar-brand fw-bold" href="#">Chores Made Easy</a>
+      <div class="d-flex gap-2 ms-auto">
+        <button class="btn btn-sm btn-outline-secondary" id="exportBtn">Export</button>
+        <button class="btn btn-sm btn-primary" id="newTaskBtn">New Task</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="row g-4">
+      <aside class="col-lg-3 sidebar">
+        <div class="card shadow-sm card-anim mb-3">
+          <div class="card-body">
+            <h6 class="mb-1">Quick add task</h6>
+            <form id="quickForm" class="mb-2">
+              <input id="qTitle" class="form-control form-control-sm mb-2" placeholder="e.g. Wash dishes" required>
+              <div class="input-group mb-2">
+                <select id="qMember" class="form-select form-select-sm">
+                  <option value="Unassigned">Unassigned</option>
+                </select>
+                <select id="qPriority" class="form-select form-select-sm" style="max-width:120px">
+                  <option value="low">Low</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="high">High</option>
+                </select>
+              </div>
+              <div class="d-grid"><button class="btn btn-sm btn-primary">Add</button></div>
+            </form>
+            <hr>
+            <h6 class="mb-1">Family / Members</h6>
+            <div class="input-group mb-2">
+              <input id="memberName" class="form-control form-control-sm" placeholder="Add member">
+              <button id="addMemberBtn" class="btn btn-sm btn-outline-secondary">Add</button>
+            </div>
+            <ul id="memberList" class="list-group list-group-flush small-muted"></ul>
+          </div>
+        </div>
+
+        <div class="card shadow-sm card-anim">
+          <div class="card-body">
+            <h6>Filters & Stats</h6>
+            <div class="mb-2 small-muted">Filter by:</div>
+            <div class="d-flex gap-2 mb-3 flex-wrap">
+              <button class="btn btn-sm btn-outline-primary filter-btn" data-filter="all">All</button>
+              <button class="btn btn-sm btn-outline-secondary filter-btn" data-filter="today">Today</button>
+              <button class="btn btn-sm btn-outline-secondary filter-btn" data-filter="assigned">Assigned</button>
+              <button class="btn btn-sm btn-outline-secondary filter-btn" data-filter="completed">Completed</button>
+            </div>
+            <div class="mt-3">
+              <div class="small-muted">Total tasks: <strong id="totalTasks">0</strong></div>
+              <div class="small-muted">Completed today: <strong id="completedToday">0</strong></div>
+              <div class="small-muted">Longest streak: <span class="streak" id="longestStreak">0</span> days</div>
+            </div>
+            <hr>
+            <div class="small-muted drag-hint">Tip: Drag tasks between "To Do" and "Done" to mark complete (desktop).</div>
+          </div>
+        </div>
+      </aside>
+
+      <section class="col-lg-9">
+        <div class="mb-3 d-flex justify-content-between align-items-center">
+          <h4 class="mb-0">Tasks Board</h4>
+          <div class="small-muted">Sections: To Do • Done</div>
+        </div>
+
+        <div class="row g-3">
+          <div class="col-md-7">
+            <div class="card shadow-sm card-anim p-3">
+              <h6>To Do</h6>
+              <div id="todoList" class="list-group list-group-flush mt-2"></div>
+            </div>
+          </div>
+          <div class="col-md-5">
+            <div class="card shadow-sm card-anim p-3">
+              <h6>Done</h6>
+              <div id="doneList" class="list-group list-group-flush mt-2"></div>
+            </div>
+          </div>
+        </div>
+
+        <hr class="my-4">
+        <div class="card shadow-sm">
+          <div class="card-body">
+            <h6 class="mb-3">Activity Log</h6>
+            <div id="activityLog" style="max-height:180px;overflow:auto" class="small-muted"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Task Modal -->
+  <div class="modal fade" id="taskModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <form id="taskForm"><div class="modal-header"><h5 class="modal-title">Task</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <input type="hidden" id="taskId">
+        <div class="mb-2"><input id="taskTitle" class="form-control" placeholder="Task title" required></div>
+        <div class="mb-2 d-flex gap-2"><select id="taskMember" class="form-select"><option>Unassigned</option></select><select id="taskPriority" class="form-select" style="max-width:120px"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></div>
+        <div class="mb-2"><input id="taskDue" type="date" class="form-control"></div>
+        <div class="mb-2"><textarea id="taskNote" class="form-control" placeholder="Notes / checklist (comma separated)"></textarea></div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-primary" type="submit">Save</button><button class="btn btn-secondary" data-bs-dismiss="modal">Close</button></div></form>
+  </div></div></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // Chores Made Easy - client-only app
+    const STORAGE_KEY = 'chores_easy_v1';
+    let state = { members: [], tasks: [], activity: [], streaks: { longest:0, current:0 } };
+
+    function uid(){ return Math.random().toString(36).slice(2,9); }
+    function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    function load(){ const raw = localStorage.getItem(STORAGE_KEY); state = raw?JSON.parse(raw):{members:[],tasks:[],activity:[],streaks:{longest:0,current:0}}; }
+
+    // UI refs
+    const memberList = document.getElementById('memberList');
+    const qMember = document.getElementById('qMember');
+    const taskMember = document.getElementById('taskMember');
+    const todoList = document.getElementById('todoList');
+    const doneList = document.getElementById('doneList');
+    const activityLog = document.getElementById('activityLog');
+
+    // helpers
+    function escape(s){ return (s||'').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    function formatDate(ts){ const d = new Date(ts); return d.toLocaleString(); }
+
+    // render members
+    function renderMembers(){ memberList.innerHTML=''; qMember.innerHTML=''; taskMember.innerHTML='';
+      const opt = document.createElement('option'); opt.value='Unassigned'; opt.text='Unassigned'; qMember.appendChild(opt); taskMember.appendChild(opt.cloneNode(true));
+      state.members.forEach(m=>{
+        const li = document.createElement('li'); li.className='list-group-item d-flex justify-content-between align-items-center'; li.innerHTML = `<div>${escape(m.name)}</div><div><button class="btn btn-sm btn-outline-danger" data-del="${m.id}">Remove</button></div>`; memberList.appendChild(li);
+        const o = document.createElement('option'); o.value = m.name; o.text = m.name; qMember.appendChild(o); taskMember.appendChild(o.cloneNode(true));
+      });
+    }
+
+    // add member
+    document.getElementById('addMemberBtn').addEventListener('click', ()=>{
+      const v = document.getElementById('memberName').value.trim(); if(!v) return; state.members.push({id:uid(),name:v}); document.getElementById('memberName').value=''; save(); renderMembers(); logActivity(`Added member ${v}`); });
+
+    memberList.addEventListener('click',(e)=>{ const id = e.target.getAttribute('data-del'); if(!id) return; if(!confirm('Remove member? Existing tasks will remain unassigned.')) return; const m = state.members.find(x=>x.id===id); state.members = state.members.filter(x=>x.id!==id); state.tasks.forEach(t=>{ if(t.assigned===m.name) t.assigned='Unassigned'; }); save(); renderMembers(); renderTasks(); logActivity(`Removed member ${m.name}`); });
+
+    // quick add
+    document.getElementById('quickForm').addEventListener('submit', (e)=>{ e.preventDefault(); const title = document.getElementById('qTitle').value.trim(); const member = qMember.value; const priority = document.getElementById('qPriority').value; if(!title) return; const t = { id: uid(), title, assigned: member, priority, due:null, notes:[], created: Date.now(), done:false, doneAt:null }; state.tasks.unshift(t); save(); renderTasks(); document.getElementById('qTitle').value=''; logActivity(`Added task: ${title}`); });
+
+    // new task modal
+    document.getElementById('newTaskBtn').addEventListener('click', ()=>{ document.getElementById('taskForm').reset(); document.getElementById('taskId').value=''; var md = new bootstrap.Modal(document.getElementById('taskModal')); md.show(); });
+
+    // save task modal
+    document.getElementById('taskForm').addEventListener('submit',(e)=>{ e.preventDefault(); const id = document.getElementById('taskId').value; const title = document.getElementById('taskTitle').value.trim(); const assigned = document.getElementById('taskMember').value; const priority = document.getElementById('taskPriority').value; const due = document.getElementById('taskDue').value || null; const notes = (document.getElementById('taskNote').value||'').split(',').map(s=>s.trim()).filter(Boolean);
+      if(!title) return alert('Title required'); if(id){ const t = state.tasks.find(x=>x.id===id); Object.assign(t,{title,assigned,priority,due,notes}); } else { state.tasks.unshift({ id: uid(), title, assigned, priority, due, notes, created: Date.now(), done:false, doneAt:null }); }
+      save(); renderTasks(); bootstrap.Modal.getInstance(document.getElementById('taskModal')).hide(); logActivity(id?`Updated task: ${title}`:`Created task: ${title}`);
+    });
+
+    // render tasks
+    function renderTasks(filter='all'){
+      todoList.innerHTML=''; doneList.innerHTML='';
+      const tasks = state.tasks.slice(); // copy
+      // apply filter option
+      const nowISO = new Date().toISOString().slice(0,10);
+      tasks.forEach(t=>{
+        // filter logic
+        if(filter==='today'){ if(t.due && t.due !== nowISO) return; }
+        if(filter==='assigned'){ if(!t.assigned || t.assigned==='Unassigned') return; }
+        if(filter==='completed'){ if(!t.done) return; }
+
+        const li = document.createElement('div'); li.className='list-group-item d-flex gap-3 align-items-start';
+        const left = document.createElement('div'); left.style.width='40px'; left.innerHTML = `<input class="form-check-input mt-1" type="checkbox" ${t.done? 'checked' : ''} data-toggle="done" data-id="${t.id}">`;
+        const body = document.createElement('div'); body.className='flex-grow-1';
+        const title = document.createElement('div'); title.innerHTML = `<div ${t.done? 'class="task-complete"':''}><strong>${escape(t.title)}</strong> <small class="text-muted">${t.due? ' • due ' + t.due : ''}</small></div>`;
+        const meta = document.createElement('div'); meta.className='small-muted mt-1'; meta.innerHTML = `<span class="${t.priority==='low'?'priority-low':t.priority==='medium'?'priority-medium':'priority-high'}">${t.priority}</span> &nbsp; • &nbsp; <span>${escape(t.assigned||'Unassigned')}</span>`;
+        const actions = document.createElement('div'); actions.className='ms-auto'; actions.innerHTML = `<button class="btn btn-sm btn-outline-secondary me-1" data-edit="${t.id}">Edit</button><button class="btn btn-sm btn-outline-danger" data-del="${t.id}">Delete</button>`;
+        body.appendChild(title); body.appendChild(meta);
+        li.appendChild(left); li.appendChild(body); li.appendChild(actions);
+
+        // attach drag attributes
+        li.draggable = true; li.dataset.id = t.id;
+        li.addEventListener('dragstart', (ev)=>{ ev.dataTransfer.setData('text/plain', t.id); });
+
+        // append to correct column
+        if(t.done){ doneList.appendChild(li); } else { todoList.appendChild(li); }
+      });
+      document.getElementById('totalTasks').textContent = state.tasks.length;
+      document.getElementById('completedToday').textContent = state.tasks.filter(t=> t.done && t.doneAt && new Date(t.doneAt).toLocaleDateString()===new Date().toLocaleDateString()).length;
+      document.getElementById('longestStreak').textContent = state.streaks.longest;
+    }
+
+    // delegated events for task actions
+    document.addEventListener('click',(e)=>{
+      const edit = e.target.getAttribute('data-edit'); const del = e.target.getAttribute('data-del'); if(edit){ const t = state.tasks.find(x=>x.id===edit); if(!t) return; document.getElementById('taskId').value = t.id; document.getElementById('taskTitle').value = t.title; document.getElementById('taskMember').value = t.assigned||'Unassigned'; document.getElementById('taskPriority').value = t.priority||'medium'; document.getElementById('taskDue').value = t.due||''; document.getElementById('taskNote').value = (t.notes||[]).join(', '); var md=new bootstrap.Modal(document.getElementById('taskModal')); md.show(); }
+      if(del){ if(!confirm('Delete task?')) return; state.tasks = state.tasks.filter(x=>x.id!==del); save(); renderTasks(); logActivity('Deleted a task'); }
+    });
+
+    // checkbox toggle done
+    document.addEventListener('change',(e)=>{
+      const id = e.target.getAttribute('data-id'); const toggle = e.target.getAttribute('data-toggle'); if(toggle==='done'){ const t = state.tasks.find(x=>x.id===id); if(!t) return; t.done = e.target.checked; t.doneAt = t.done ? Date.now() : null; save(); renderTasks(); logActivity(`${t.done? 'Completed' : 'Reopened'}: ${t.title}`); updateStreaks(); }
+    });
+
+    // drag-drop between columns
+    [todoList, doneList].forEach(zone=>{
+      zone.addEventListener('dragover', (e)=>{ e.preventDefault(); zone.classList.add('border','border-primary'); });
+      zone.addEventListener('dragleave', (e)=>{ zone.classList.remove('border','border-primary'); });
+      zone.addEventListener('drop', (e)=>{
+        e.preventDefault(); zone.classList.remove('border','border-primary'); const id = e.dataTransfer.getData('text/plain'); const t = state.tasks.find(x=>x.id===id); if(!t) return; const targetDone = (zone === doneList); t.done = targetDone; t.doneAt = targetDone? Date.now(): null; save(); renderTasks(); logActivity(`${t.done? 'Completed' : 'Moved to To Do'} via drag: ${t.title}`); updateStreaks(); });
+    });
+
+    // activity log
+    function logActivity(msg){ state.activity.unshift({msg,at:Date.now()}); if(state.activity.length>200) state.activity.pop(); save(); renderActivity(); }
+    function renderActivity(){ activityLog.innerHTML = ''; state.activity.slice(0,50).forEach(a=>{ const div = document.createElement('div'); div.className='mb-1'; div.innerHTML = `<div><strong>${escape(a.msg)}</strong></div><div class="small-muted">${formatDate(a.at)}</div>`; activityLog.appendChild(div); }); }
+
+    // filters
+    document.querySelectorAll('.filter-btn').forEach(b=> b.addEventListener('click', ()=>{ const f = b.getAttribute('data-filter'); renderTasks(f); }));
+
+    // export
+    document.getElementById('exportBtn').addEventListener('click', ()=>{ const blob = new Blob([JSON.stringify(state,null,2)],{type:'application/json'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'chores-data.json'; a.click(); URL.revokeObjectURL(url); });
+
+    // import (via paste) - add simple handler by Ctrl+I
+    window.addEventListener('keydown',(e)=>{ if(e.ctrlKey && e.key.toLowerCase()==='i'){ const txt = prompt('Paste JSON data to import'); if(!txt) return; try{ const data = JSON.parse(txt); if(data && data.tasks){ state = data; save(); renderAll(); alert('Imported'); } else alert('Invalid format'); } catch(err){ alert('JSON parse error'); } } });
+
+    // activity counters and streaks
+    function updateStreaks(){ // simple daily streak: number of consecutive days with >=1 completed task
+      // build set of dates with completions
+      const dates = new Set(state.tasks.filter(t=>t.done && t.doneAt).map(t=> new Date(t.doneAt).toLocaleDateString()));
+      const today = new Date(); let streak = 0; let d = new Date(); while(true){ const key = d.toLocaleDateString(); if(dates.has(key)){ streak++; d.setDate(d.getDate()-1); } else break; }
+      state.streaks.current = streak; if(streak>state.streaks.longest) state.streaks.longest = streak; save(); document.getElementById('longestStreak').textContent = state.streaks.longest; }
+
+    // render all
+    function renderAll(){ renderMembers(); renderTasks(); renderActivity(); }
+
+    // initial load
+    load(); if(!state.members.length){ state.members = [{id:uid(),name:'Alice'},{id:uid(),name:'Bob'}]; }
+    if(!state.tasks.length){ // demo data
+      state.tasks = [ {id:uid(),title:'Wash dishes',assigned:'Alice',priority:'medium',due:null,notes:[],created:Date.now(),done:false,doneAt:null}, {id:uid(),title:'Vacuum living room',assigned:'Bob',priority:'low',due:null,notes:[],created:Date.now(),done:false,doneAt:null} ]; }
+    save(); renderAll(); updateStreaks();
+  </script>
+</body>
+</html>
